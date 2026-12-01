@@ -1,6 +1,7 @@
 import { cmpId } from '../../../utils/misc';
 import { Position, type InternalNode, type ReactFlowState } from '@xyflow/react';
 import { labelIndex } from '../../../features/connections/labels';
+import { assignTracks, type Run } from '../../../features/canvas/linkTracks';
 import { hideLinkText } from '../../../features/canvas/lod';
 import { useDiagram } from '../../../store/diagramStore';
 import type { InfraEdge, InfraNode } from '../../../types';
@@ -154,7 +155,8 @@ export interface Geometry {
 
 const geometryCache = new WeakMap<ReactFlowState, Map<string, Geometry | null>>();
 
-export function geometry(s: ReactFlowState, id: string, source: string, target: string): Geometry | null {
+/** Geometry before track assignment (fan-out at the source only). */
+function baseGeometry(s: ReactFlowState, id: string, source: string, target: string): Geometry | null {
   let perState = geometryCache.get(s);
   if (!perState) {
     perState = new Map();
@@ -164,6 +166,31 @@ export function geometry(s: ReactFlowState, id: string, source: string, target: 
   const g = computeGeometry(s, id, source, target);
   perState.set(id, g);
   return g;
+}
+
+const trackCache = new WeakMap<ReactFlowState, Map<string, number>>();
+
+/** Bend offset of every visible link so that no two middle runs overlap (once per canvas state). */
+function trackShifts(s: ReactFlowState): Map<string, number> {
+  const hit = trackCache.get(s);
+  if (hit) return hit;
+  const runs: Run[] = [];
+  for (const e of s.edges as InfraEdge[]) {
+    if (e.hidden) continue;
+    const g = baseGeometry(s, e.id, e.source, e.target);
+    if (!g) continue;
+    runs.push({ id: e.id, vertical: isVertical(g.a.pos), ax: g.a.x, ay: g.a.y, bx: g.b.x, by: g.b.y, shift: g.shift });
+  }
+  const out = assignTracks(runs);
+  trackCache.set(s, out);
+  return out;
+}
+
+export function geometry(s: ReactFlowState, id: string, source: string, target: string): Geometry | null {
+  const g = baseGeometry(s, id, source, target);
+  if (!g) return null;
+  const shift = trackShifts(s).get(id) ?? g.shift;
+  return shift === g.shift ? g : { ...g, shift };
 }
 
 function computeGeometry(s: ReactFlowState, id: string, source: string, target: string): Geometry | null {
