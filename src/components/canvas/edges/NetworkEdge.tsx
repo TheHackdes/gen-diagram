@@ -161,6 +161,8 @@ function NetworkEdgeImpl({ id, source, target, data, selected }: EdgeProps<Infra
         </defs>
       )}
       <g style={{ opacity: dim ? dimOpacity : 1, transition: 'opacity 200ms ease' }}>
+      {/* Casing in the canvas colour: where links cross, the one on top shows a clear gap. */}
+      <path d={path} fill="none" stroke="var(--canvas)" strokeWidth={style.width + 4} strokeLinecap="round" className="network-edge-casing" />
       {type === 'fiber' && <path d={path} fill="none" stroke={color} strokeOpacity={0.18} strokeWidth={7} strokeLinecap="round" />}
       {lit && <path d={path} fill="none" stroke={color} strokeOpacity={0.22} strokeWidth={9} strokeLinecap="round" />}
       <BaseEdge

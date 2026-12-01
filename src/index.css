@@ -226,6 +226,11 @@ body {
   filter: drop-shadow(0 0 3px rgb(37 99 235 / 0.45));
 }
 
+/* The casing must not catch clicks/hover meant for the link itself. */
+.network-edge-casing {
+  pointer-events: none;
+}
+
 .react-flow__minimap {
   background: var(--surface);
   border: 1px solid var(--border);
