@@ -1,12 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { bond, edge } from '../../test/helpers';
-import { linkLabel } from './labels';
+import { labelIndex, linkLabel } from './labels';
 
 describe('link labels', () => {
-  it('a bundle of parallel links is labelled once', () => {
-    const edges = [edge('a', 'x', 'y'), edge('b', 'x', 'y')];
-    expect(linkLabel(edges[0], edges, [])).toBe('2 links · 2×10 Gbps');
-    expect(linkLabel(edges[1], edges, [])).toBe('');
+  it('parallel links (no bond) are labelled independently', () => {
+    const edges = [
+      edge('a', 'vm', 'sw', { sourcePort: 'eth0', vlan: '10', mode: 'access' }),
+      edge('b', 'vm', 'sw', { sourcePort: 'eth1', vlan: '20', mode: 'access' }),
+    ];
+    expect(linkLabel(edges[0], edges, [])).toBe('10 Gbps');
+    expect(linkLabel(edges[1], edges, [])).toBe('10 Gbps');
+    const index = labelIndex(edges, []);
+    expect(index.get('a')).toEqual({ text: '10 Gbps', owner: true });
+    expect(index.get('b')).toEqual({ text: '10 Gbps', owner: true });
+  });
+
+  it('a plain link next to a bond between the same devices keeps its own label', () => {
+    const a = edge('a', 'srv', 'sw');
+    const b = edge('b', 'srv', 'sw');
+    const c = edge('c', 'srv', 'sw', { label: 'mgmt', speed: '1 Gbps' });
+    const edges = [a, b, c];
+    const bd = bond('b1', 'lacp', [a, b], 'bond0');
+    expect(linkLabel(a, edges, [bd])).toBe('bond0 · LACP · 2×10 Gbps = 20 Gbps');
+    expect(linkLabel(b, edges, [bd])).toBe('');
+    expect(linkLabel(c, edges, [bd])).toBe('mgmt · 1 Gbps');
+    const index = labelIndex(edges, [bd]);
+    expect(index.get('a')?.owner).toBe(true);
+    expect(index.get('b')?.owner).toBe(false);
+    expect(index.get('c')).toEqual({ text: 'mgmt · 1 Gbps', owner: true });
   });
 
   it('a bond inside one bundle shows mode and total capacity', () => {
